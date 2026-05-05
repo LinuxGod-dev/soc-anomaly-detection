@@ -1,0 +1,57 @@
+# config/siem_config.yaml
+# SIEM output destinations for anomaly alerts
+# Set enabled: true for each platform you want to forward to
+# Credentials should be in .env (never commit secrets to git)
+
+siem_output:
+
+  splunk:
+    enabled: false
+    url: ${SPLUNK_URL}              # e.g. https://splunk.internal:8088
+    token: ${SPLUNK_HEC_TOKEN}      # HEC token from Splunk Settings > Data Inputs > HTTP Event Collector
+    index: security_anomalies
+    sourcetype: soc:anomaly
+    ssl_verify: true
+    # SPL query to retrieve anomalies:
+    # index=security_anomalies sourcetype="soc:anomaly" cs1>0.6 | table rt src suser cs1 cs2
+
+  elastic:
+    enabled: false
+    url: ${ELASTIC_URL}             # e.g. https://elastic.internal:9200
+    username: ${ELASTIC_USERNAME}
+    password: ${ELASTIC_PASSWORD}
+    index: soc-anomalies
+    # Kibana detection rule filter:
+    # threat.anomaly_score > 0.6 and event.kind: alert
+
+  sentinel:
+    enabled: false
+    workspace_id: ${SENTINEL_WORKSPACE_ID}
+    shared_key: ${SENTINEL_SHARED_KEY}
+    log_type: SOCAnomalyDetection
+    # KQL query for Microsoft Sentinel:
+    # SOCAnomalyDetection_CL | where AnomalyScore_d > 0.6 | sort by TimeGenerated desc
+
+  qradar:
+    enabled: false
+    host: ${QRADAR_HOST}            # e.g. 10.0.1.50
+    port: 514
+    protocol: tcp                   # tcp or udp
+    # QRadar AQL:
+    # SELECT "sourceIP", "username", "anomalyScore" FROM events
+    # WHERE "anomalyScore" > 0.6 LAST 1 HOURS
+
+# CEF format settings (used by all destinations)
+cef:
+  vendor: SOC-AnomalyDetect
+  product: IsolationForest
+  version: "2.4"
+
+# Syslog forwarding (alternative to direct API connectors)
+syslog:
+  enabled: false
+  host: 127.0.0.1
+  port: 514
+  protocol: udp
+  facility: 1     # user-level messages
+  priority: 14    # info

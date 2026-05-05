@@ -1,0 +1,43 @@
+# config/model_config.yaml
+# Isolation Forest hyperparameters and severity thresholds
+# All values here are overridden by explicit CLI flags in scripts/train.py
+
+model:
+  algorithm: isolation_forest
+  n_estimators: 100        # Number of isolation trees (100 is the sklearn default, good balance)
+  max_samples: 256         # Subsampling per tree — 256 is empirically optimal for speed/accuracy
+  contamination: 0.023     # Expected anomaly rate (~2.3% based on baseline data analysis)
+  random_state: 42         # Reproducibility seed
+  n_jobs: -1               # Use all available CPU cores for parallel tree evaluation
+  retrain_interval: 24h    # How often to refresh the baseline model
+
+features:
+  - bytes_sent
+  - bytes_recv
+  - conn_count
+  - failed_auth_count
+  - unique_dest_count
+  - geo_distance_km
+  - hour_of_day
+  - dns_query_count
+  - process_count
+  - privilege_escalations
+
+thresholds:
+  # Anomaly score ranges (0.0 → 1.0, higher = more anomalous)
+  critical: 0.85   # Immediate alert — likely active attack
+  high:     0.70   # Alert and investigate
+  medium:   0.55   # Queue for analyst review
+  low:      0.40   # Log only — monitor trend
+  # Below 0.40 → NORMAL (no alert generated)
+
+# Drift detection: retrain if score distribution shifts
+drift_detection:
+  enabled: true
+  ks_threshold: 0.1      # Kolmogorov–Smirnov statistic threshold
+  window_hours: 6        # Comparison window
+  min_samples: 500       # Minimum events before drift check
+
+scoring:
+  threshold: 0.60        # Default decision threshold (anomaly if score >= threshold)
+  batch_size: 256        # Max events per batch scoring call

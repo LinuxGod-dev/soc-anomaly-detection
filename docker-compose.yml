@@ -1,0 +1,63 @@
+version: "3.9"
+
+services:
+
+  # ── Model training (one-shot init container) ───────────────────────────────
+  trainer:
+    build:
+      context: .
+      target: runtime
+    image: soc-anomaly-detect:latest
+    container_name: soc-trainer
+    volumes:
+      - ./data:/app/data:ro
+      - model_artifacts:/app/models
+    command: >
+      sh -c "
+        python scripts/generate_sample_data.py --rows 10000 --output data/sample_logs.csv &&
+        python scripts/train.py --data data/sample_logs.csv --output models/
+      "
+    env_file: .env
+    profiles: ["init"]   # Only runs with: docker-compose --profile init up trainer
+
+  # ── Scoring API ───────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      target: runtime
+    image: soc-anomaly-detect:latest
+    container_name: soc-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - model_artifacts:/app/models:ro
+      - ./config:/app/config:ro
+    environment:
+      MODEL_PATH: models/model.pkl
+      SCALER_PATH: models/scaler.pkl
+    env_file: .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+    depends_on:
+      - trainer
+    profiles: ["api"]
+
+  # ── Dashboard (nginx static file server) ──────────────────────────────────
+  dashboard:
+    image: nginx:alpine
+    container_name: soc-dashboard
+    ports:
+      - "3000:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    profiles: ["api"]
+
+volumes:
+  model_artifacts:
+    driver: local
